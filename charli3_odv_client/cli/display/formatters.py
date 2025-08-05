@@ -153,7 +153,6 @@ class CLIDisplay:
         median_value: int,
         node_count: int,
         signature_count: int,
-        fee_amount: int,
         output_file: Path,
     ) -> None:
         """Display transaction preview before submission."""
@@ -167,7 +166,6 @@ class CLIDisplay:
                 f"  • Node Responses: [blue]{node_count}[/blue]\n"
                 f"  • Signatures Collected: [blue]{signature_count}[/blue]\n\n"
                 f"[bold]Transaction Details:[/bold]\n"
-                f"  • Fee: [yellow]{fee_amount / 1_000_000:.6f} ADA[/yellow]\n"
                 f"  • Saved to: [cyan]{output_file}[/cyan]\n\n"
                 f"[bold yellow]⚠️  This action will submit the transaction to the blockchain[/bold yellow]",
                 title="Transaction Preview",
@@ -255,7 +253,6 @@ class CLIDisplay:
         median_value: int,
         node_count: int,
         signature_count: int,
-        fee_amount: int,
     ) -> None:
         """Print final aggregation summary."""
         console.print(
@@ -264,8 +261,7 @@ class CLIDisplay:
                 f"Transaction ID:\n{transaction_id}\n\n"
                 f"Median Value: {median_value / 1_000_000:.6f}\n"
                 f"Node Responses: {node_count}\n"
-                f"Signatures: {signature_count}\n"
-                f"Fee Paid: {fee_amount / 1_000_000:.6f} ADA",
+                f"Signatures: {signature_count}",
                 title="Aggregation Summary",
                 border_style="green",
                 padding=(1, 2),

@@ -43,12 +43,6 @@ from charli3_odv_client.cli.utils.validation import (
     help="Wallet key file (overrides config)",
 )
 @click.option(
-    "--fee-amount",
-    type=int,
-    default=2000000,
-    help="Transaction fee in lovelace (default: 2 ADA)",
-)
-@click.option(
     "--output",
     "-o",
     type=click.Path(path_type=Path),
@@ -64,7 +58,6 @@ def aggregate(
     config: Path,
     feed_data: Optional[Path] = None,
     wallet_key: Optional[Path] = None,
-    fee_amount: int = 2000000,
     output: Optional[Path] = None,
     auto_submit: bool = False,
     verbose: bool = False,
@@ -162,11 +155,15 @@ def aggregate(
                     "Building aggregation transaction...", total=None
                 )
 
+                validity_window = tx_manager.calculate_validity_window(
+                    client_config.odv_validity_length
+                )
+
                 odv_result = await tx_builder.build_odv_tx(
                     node_messages=node_messages,
                     signing_key=signing_key,
                     change_address=change_address,
-                    fee_amount=fee_amount,
+                    validity_window=validity_window,
                 )
 
                 progress.update(
@@ -229,7 +226,6 @@ def aggregate(
                 median_value=odv_result.median_value,
                 node_count=len(node_messages),
                 signature_count=len(signatures),
-                fee_amount=fee_amount,
                 output_file=output_file,
             )
 
@@ -270,7 +266,6 @@ def aggregate(
                         odv_result.median_value,
                         len(node_messages),
                         len(signatures),
-                        fee_amount,
                     )
                 else:
                     CLIDisplay.print_error(f"Transaction failed with status: {status}")

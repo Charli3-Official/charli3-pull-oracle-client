@@ -178,7 +178,6 @@ class ODVTransactionBuilder:
         signing_key: PaymentSigningKey | ExtendedSigningKey,
         change_address: Address | None = None,
         validity_window: ValidityWindow | None = None,
-        fee_amount: int = 2_000_000,
     ) -> OdvResult:
         """Build ODV aggregation transaction with comprehensive validation."""
         try:
@@ -257,16 +256,13 @@ class ODVTransactionBuilder:
                 reward_prices, len(aggregate_message.node_feeds_sorted_by_feed)
             )
 
-            # Use provided fee amount or calculated minimum
-            actual_fee = max(fee_amount, minimum_fee)
-
             # Create outputs using helper methods
             transport_output = self._create_transport_output(
                 transport=transport,
                 current_message=aggregate_message,
                 median_value=median_value,
                 node_reward_price=reward_prices.node_fee,
-                fee_amount=actual_fee,
+                fee_amount=minimum_fee,
             )
 
             agg_state_output = self._create_agg_state_output(
