@@ -278,6 +278,22 @@ class ODVTransactionBuilder:
                 for msg in node_messages.values()
             ]
 
+            # Estimate tx fee
+            evaluated_tx = await self.tx_manager.build_script_tx(
+                script_inputs=[
+                    (transport, Redeemer(OdvAggregate()), script_utxo),
+                    (agg_state, Redeemer(OdvAggregate()), script_utxo),
+                ],
+                script_outputs=[transport_output, agg_state_output],
+                reference_inputs=reference_inputs,
+                required_signers=required_signers,
+                change_address=change_address,
+                signing_key=signing_key,
+                validity_start=validity_start_slot,
+                validity_end=validity_end_slot,
+            )
+            transport_output.amount.coin += evaluated_tx.transaction_body.fee
+
             # Build transaction
             tx = await self.tx_manager.build_script_tx(
                 script_inputs=[
