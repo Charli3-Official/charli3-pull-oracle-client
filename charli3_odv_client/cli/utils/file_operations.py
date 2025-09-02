@@ -20,7 +20,10 @@ def save_feed_data(
         "aggregate_message": {
             "node_feeds_count": aggregate_message.node_feeds_count,
             "timestamp": aggregate_message.timestamp,
-            "feeds": dict(aggregate_message.node_feeds_sorted_by_feed),
+            "feeds": {
+                vkh.to_primitive().hex(): feed_value
+                for vkh, feed_value in aggregate_message.node_feeds_sorted_by_feed.items()
+            },
         },
     }
 
