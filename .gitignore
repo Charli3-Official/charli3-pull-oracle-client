@@ -1,6 +1,8 @@
 # Project specific files
 config.yaml
+config-*.yaml
 odv_transaction_*.cbor
+feeds.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

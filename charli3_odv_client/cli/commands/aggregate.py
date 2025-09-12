@@ -75,7 +75,7 @@ def aggregate(
 
     async def _aggregate_async() -> None:
         client_config = None
-        output_file = None  # Initialize at the start
+        output_file = None
 
         try:
             # Step 1: Initialize and validate
@@ -87,6 +87,9 @@ def aggregate(
                 chain_query = create_chain_query(client_config)
                 tx_manager, tx_builder = setup_transaction_builder(
                     client_config, chain_query
+                )
+                validity_window = tx_manager.calculate_validity_window(
+                    client_config.odv_validity_length
                 )
 
                 signing_key, _, _, change_address = KeyManager.load_from_config(
@@ -125,10 +128,6 @@ def aggregate(
                         "Collecting feed data from oracle nodes...", total=None
                     )
 
-                    validity_window = tx_manager.calculate_validity_window(
-                        client_config.odv_validity_length
-                    )
-
                     feed_request = OdvFeedRequest(
                         oracle_nft_policy_id=client_config.policy_id,
                         tx_validity_interval=TxValidityInterval(
@@ -153,10 +152,6 @@ def aggregate(
             with CLIDisplay.create_progress() as progress:
                 build_task = progress.add_task(
                     "Building aggregation transaction...", total=None
-                )
-
-                validity_window = tx_manager.calculate_validity_window(
-                    client_config.odv_validity_length
                 )
 
                 odv_result = await tx_builder.build_odv_tx(
@@ -187,7 +182,7 @@ def aggregate(
                 try:
                     tx_request = OdvTxSignatureRequest(
                         node_messages=node_messages,
-                        tx_cbor=odv_result.transaction.to_cbor_hex(),
+                        tx_body_cbor=odv_result.transaction.transaction_body.to_cbor_hex(),
                     )
 
                     signatures = await client.collect_tx_signatures(
@@ -211,9 +206,14 @@ def aggregate(
 
             CLIDisplay.print_signatures_summary(signatures, verbose)
 
-            # Step 5: Finalize transaction
+            # Step 5: Attach signatures to the transaction
             CLIDisplay.print_info("Attaching signatures to transaction")
-            client.attach_tx_signatures(odv_result.transaction, signatures)
+
+            odv_result.transaction = client.attach_signature_witnesses(
+                original_tx=odv_result.transaction,
+                signatures=signatures,
+                node_messages=node_messages,
+            )
 
             # Step 6: Always save transaction CBOR
             with output_file.open("w") as f:
@@ -244,9 +244,9 @@ def aggregate(
                     )
 
                     try:
-                        status, _ = await tx_manager.sign_and_submit(
+                        status, submitted_tx = await tx_manager.sign_and_submit(
                             odv_result.transaction,
-                            [signing_key],
+                            signing_keys=[signing_key],
                             wait_confirmation=True,
                         )
 

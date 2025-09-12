@@ -8,8 +8,8 @@ packages = [{include = "charli3_odv_client"}]
 
 [tool.poetry.dependencies]
 python = ">=3.10,<3.12"
-opshin = "^0.23.1"
-pycardano = { git = "https://github.com/Charli3-Official/pycardano.git", branch = "odv-multisig"}
+opshin = "^0.24.4"
+pycardano = { git = "https://github.com/Charli3-Official/pycardano.git", branch = "odv-multisig-v2"}
 aiohttp = "^3.9.0"
 pydantic = "^2.5.0"
 PyYAML = "^6.0"

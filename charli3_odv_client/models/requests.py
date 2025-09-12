@@ -22,4 +22,4 @@ class OdvTxSignatureRequest(BaseModel):
     node_messages: Dict[str, SignedOracleNodeMessage] = Field(
         ..., description="Node messages"
     )
-    tx_cbor: str = Field(..., description="Transaction CBOR to sign")
+    tx_body_cbor: str = Field(..., description="Transaction Body CBOR to sign")

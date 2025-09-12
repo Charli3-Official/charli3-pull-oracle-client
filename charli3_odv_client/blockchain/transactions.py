@@ -332,7 +332,7 @@ class TransactionManager:
         self, time_absolute_uncertainty: int
     ) -> ValidityWindow:
         """Calculate transaction validity window and current time."""
-        validity_start = self.chain_query.get_current_posix_chain_time_ms()
-        validity_end = validity_start + time_absolute_uncertainty
-        current_time = (validity_end + validity_start) // 2
+        current_time = self.chain_query.get_current_posix_chain_time_ms()
+        validity_start = current_time - (time_absolute_uncertainty // 2)
+        validity_end = current_time + (time_absolute_uncertainty // 2)
         return ValidityWindow(validity_start, validity_end, current_time)
