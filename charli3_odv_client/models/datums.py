@@ -1,9 +1,9 @@
 """Oracle datums for the oracle core contract"""
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, Union
 
-from pycardano import PlutusData, VerificationKeyHash
+from pycardano import PlutusData, VerificationKeyHash, IndefiniteList
 
 from charli3_odv_client.models.base import PosixTime
 
@@ -40,12 +40,12 @@ class OutputReference(PlutusData):
 @dataclass
 class Nodes(PlutusData):
     """
-    Represents a map of feed VKHs to payment VKHs.
+    Represents a list of feed VKHs.
     Keys must be sorted to match Aiken's requirements.
     """
 
     CONSTR_ID = 0
-    node_map: Dict[FeedVkh, PaymentVkh]
+    node_map: IndefiniteList
 
     @classmethod
     def from_primitive(cls, data: Any) -> "Nodes":
@@ -54,32 +54,42 @@ class Nodes(PlutusData):
             data = data.value
 
         if not data:
-            return cls(node_map={})
+            return cls(node_map=IndefiniteList([]))
 
         return cls(
-            node_map={
-                VerificationKeyHash.from_primitive(
-                    k
-                ): VerificationKeyHash.from_primitive(v)
-                for k, v in data.items()
-            }
+            node_map=IndefiniteList(
+                [VerificationKeyHash.from_primitive(k) for k in data]
+            )
         )
 
-    def to_primitive(self) -> Dict[bytes, bytes]:
-        """Convert to primitive map representation."""
-        return {
-            k.to_primitive(): v.to_primitive()
-            for k, v in sorted(self.node_map.items(), key=lambda x: str(x[0]))
-        }
+    def to_primitive(self) -> list:
+        """Convert to primitive list representation."""
+        return [
+            vkh.to_primitive() for vkh in sorted(self.node_map, key=lambda x: x.payload)
+        ]
 
     @classmethod
     def empty(cls) -> "Nodes":
-        """Creates an empty Nodes instance with an empty node_map."""
-        return cls(node_map={})
+        """
+        Creates an empty Nodes instance with an empty node_map.
+        Returns:
+            Nodes: A new Nodes instance with an empty map.
+        """
+        return cls(node_map=IndefiniteList([]))
 
     @property
     def length(self) -> int:
         return len(self.node_map)
+
+    def as_mapping(self) -> dict:
+        """Convert node_map to a dict mapping each VKH to itself.
+
+        This is used by reward distribution logic which expects a dict.
+
+        Returns:
+            dict: Dictionary mapping each VerificationKeyHash to itself
+        """
+        return {vkh: vkh for vkh in self.node_map}
 
 
 @dataclass
@@ -163,9 +173,9 @@ class OracleSettingsDatum(PlutusData):
     aggregation_liveness_period: PosixTimeDiff
     time_uncertainty_aggregation: PosixTimeDiff
     time_uncertainty_platform: PosixTimeDiff
-    iqr_fence_multiplier: int  # Percent
-    median_divergency_factor: int  # Permille
-    utxo_size_safety_buffer: int  # Lovelace
+    iqr_fence_multiplier: int
+    median_divergency_factor: int
+    utxo_size_safety_buffer: int
     pause_period_started_at: Union[SomePosixTime, NoDatum]
 
     def __post_init__(self) -> None:
@@ -194,54 +204,54 @@ class OracleSettingsDatum(PlutusData):
                 "Oracle Settings Validator: Must have positive utxo_size_safety_buffer"
             )
 
+    def validate_based_on_config(self, oracle_conf: OracleConfiguration) -> None:
+        """Validate oracle settings datum based on oracle configuration."""
+        if (
+            oracle_conf.pause_period_length <= self.time_uncertainty_platform
+            or oracle_conf.reward_dismissing_period_length
+            <= self.time_uncertainty_platform
+        ):
+            raise ValueError("Oracle Settings Validator: Must measure time precisely")
+
+        return super().validate()
+
 
 @dataclass
 class RewardAccountDatum(PlutusData):
     """Reward distribution datum"""
 
     CONSTR_ID = 0
-    nodes_to_rewards: List[int]
+    nodes_to_rewards: Dict[FeedVkh, int]
+    last_update_time: PosixTime = 0
+
+    @classmethod
+    def sort_account(
+        cls, data: dict[FeedVkh, int], last_update_time: int
+    ) -> "RewardAccountDatum":
+        """Create sorted reward account datum from a dictionary."""
+        if not data:
+            return cls.empty()
+
+        sorted_items = sorted(data.items(), key=lambda item: item[0].payload)
+        sorted_distribution = dict(sorted_items)
+
+        return cls(
+            nodes_to_rewards=sorted_distribution, last_update_time=last_update_time
+        )
+
+    @classmethod
+    def empty(cls) -> "RewardAccountDatum":
+        return cls(nodes_to_rewards={}, last_update_time=0)
+
+    @property
+    def length(self) -> int:
+        return len(self.nodes_to_rewards)
 
 
-@dataclass
-class AggregateMessage(PlutusData):
-    """Represents an aggregate message from nodes"""
-
-    CONSTR_ID = 0
-    node_feeds_sorted_by_feed: Dict[VerificationKeyHash, NodeFeed]
-    node_feeds_count: int
-    timestamp: PosixTime
-
-
-@dataclass
-class NoRewards(PlutusData):
-    """Reward transport with no rewards state"""
-
-    CONSTR_ID = 0
-
-
-@dataclass
-class Aggregation(PlutusData):
-    """Represents information on aggregation specific details"""
-
-    CONSTR_ID = 0
-    oracle_feed: OracleFeed
-    message: AggregateMessage
-    node_reward_price: int
-    rewards_amount_paid: int
-
-
-@dataclass
-class RewardConsensusPending(PlutusData):
-    """Reward transport with pending consensus state"""
-
-    CONSTR_ID = 1
-    aggregation: Aggregation
-
-
+# Main datum variants
 @dataclass
 class PriceData(PlutusData):
-    """represents cip oracle datum PriceMap(Tag +2)"""
+    """Represents cip oracle datum PriceMap"""
 
     CONSTR_ID = 2
     price_map: dict
@@ -309,6 +319,13 @@ class AggState(PlutusData):
 
 
 @dataclass
+class NoRewards(PlutusData):
+    """Reward transport with no rewards state"""
+
+    CONSTR_ID = 0
+
+
+@dataclass
 class OracleSettingsVariant(PlutusData):
     """Oracle settings variant of OracleDatum"""
 
@@ -325,23 +342,12 @@ class RewardAccountVariant(PlutusData):
 
 
 @dataclass
-class RewardTransportVariant(PlutusData):
-    """Reward transport variant of OracleDatum"""
-
-    CONSTR_ID = 3
-    datum: Union[NoRewards, RewardConsensusPending]
-
-
-@dataclass
 class OracleDatum(PlutusData):
     """
     Main oracle datum with four possible variants:
     1. AggState
     2. OracleSettingsVariant
     3. RewardAccountVariant
-    4. RewardTransportVariant
     """
 
-    variant: (
-        AggState | RewardAccountVariant | RewardTransportVariant | OracleSettingsVariant
-    )
+    variant: AggState | RewardAccountVariant | OracleSettingsVariant

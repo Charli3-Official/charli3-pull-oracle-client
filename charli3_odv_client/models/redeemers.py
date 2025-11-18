@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from pycardano import PlutusData
+from pycardano import PlutusData, VerificationKeyHash
 
 
 @dataclass
@@ -37,73 +37,53 @@ class OracleRedeemer(PlutusData):
     CONSTR_ID = 0  # Base constructor ID
 
 
+@dataclass
 class OdvAggregate(OracleRedeemer):
-    """User sends on demand validation request with oracle nodes message"""
+    """User sends on demand validation request with oracle nodes message."""
 
     CONSTR_ID = 0
+    message: dict
+
+    @classmethod
+    def create_sorted(
+        cls, node_feeds: dict[VerificationKeyHash, int]
+    ) -> "OdvAggregate":
+        """Create OdvAggregate with message in the provided order.
+
+        Args:
+            node_feeds: Dictionary mapping VerificationKeyHash to node feed values
+                       MUST be pre-sorted by (feed_value, VKH) as required by validator
+
+        Returns:
+            OdvAggregate with message as dict (serializes as CBOR Map)
+
+        """
+        return cls(message=node_feeds)
+
+
+@dataclass
+class AggregateMessage:
+    """Off-chain representation of aggregate message."""
+
+    node_feeds_sorted_by_feed: dict[VerificationKeyHash, int]
+
+    def to_redeemer(self) -> OdvAggregate:
+        """Convert to properly formatted redeemer."""
+        return OdvAggregate.create_sorted(self.node_feeds_sorted_by_feed)
+
+    @property
+    def node_feeds_count(self) -> int:
+        """Calculate count from the map (not stored)."""
+        return len(self.node_feeds_sorted_by_feed)
+
+
+class OdvAggregateMsg(OracleRedeemer):
+    """Marks the AggState UTxO as spent during aggregation"""
+
+    CONSTR_ID = 1
 
 
 class CalculateRewards(OracleRedeemer):
     """Calculate reward consensus and transfer fees to reward UTxO"""
 
-    CONSTR_ID = 1
-
-
-class NodeCollect(OracleRedeemer):
-    """Oracle node collects rewards"""
-
     CONSTR_ID = 2
-
-
-class PlatformCollect(OracleRedeemer):
-    """Oracle platform collects rewards"""
-
-    CONSTR_ID = 3
-
-
-class UpdateSettings(OracleRedeemer):
-    """Oracle platform changes consensus, timing or fee settings"""
-
-    CONSTR_ID = 4
-
-
-class AddNodes(OracleRedeemer):
-    """Oracle platform adds new nodes"""
-
-    CONSTR_ID = 5
-
-
-class DelNodes(OracleRedeemer):
-    """Oracle platform deletes nodes"""
-
-    CONSTR_ID = 6
-
-
-class ScaleDown(OracleRedeemer):
-    """Platform burns RewardTransport and AggState NFTs"""
-
-    CONSTR_ID = 7
-
-
-class DismissRewards(OracleRedeemer):
-    """Platform turns RewardTransport UTxOs with pending rewards into NoRewards"""
-
-    CONSTR_ID = 8
-
-
-class PauseOracle(OracleRedeemer):
-    """Platform starts pause period"""
-
-    CONSTR_ID = 9
-
-
-class ResumeOracle(OracleRedeemer):
-    """Cancel oracle pause for temporary suspension"""
-
-    CONSTR_ID = 10
-
-
-class RemoveOracle(OracleRedeemer):
-    """Remove oracle and destroy all UTxOs and NFTs"""
-
-    CONSTR_ID = 11

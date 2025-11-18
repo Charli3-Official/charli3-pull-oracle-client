@@ -22,6 +22,7 @@ from pycardano import (
     TransactionId,
     TransactionOutput,
     UTxO,
+    Network,
 )
 from pycardano.backend.kupo import KupoChainContextExtension
 
@@ -34,7 +35,11 @@ from charli3_odv_client.blockchain.exceptions import (
     TransactionSubmissionError,
     UTxOQueryError,
 )
-from charli3_odv_client.blockchain.network import NetworkConfig, get_network_type
+from charli3_odv_client.blockchain.network import (
+    NetworkConfig,
+    NetworkType,
+    get_network_type,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -96,9 +101,26 @@ class ChainQuery:
         self.config = config or ChainQueryConfig()
 
         # Initialize network config if not provided
+        # Initialize network config if not provided
         if not self.config.network_config:
             try:
-                network_type = get_network_type(self.genesis_params.network_magic)
+                if self.blockfrost:
+                    # Blockfrost context has network info
+                    network_type = (
+                        NetworkType.MAINNET
+                        if self.blockfrost.network == Network.MAINNET
+                        else NetworkType.PREPROD
+                    )
+                elif self.ogmios:
+                    # Ogmios context has network info
+                    network_type = (
+                        NetworkType.MAINNET
+                        if self.ogmios.network == Network.MAINNET
+                        else NetworkType.PREPROD
+                    )
+                else:
+                    network_type = get_network_type(self.genesis_params.network_magic)
+
                 self.config.network_config = NetworkConfig.from_network(network_type)
             except Exception as e:
                 raise NetworkConfigError(

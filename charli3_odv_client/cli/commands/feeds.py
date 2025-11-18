@@ -10,7 +10,7 @@ import click
 from charli3_odv_client.config import ODVClientConfig
 from charli3_odv_client.core.client import ODVClient
 from charli3_odv_client.models.requests import OdvFeedRequest
-from charli3_odv_client.models.base import TxValidityInterval, PosixTime
+from charli3_odv_client.models.base import TxValidityInterval
 from charli3_odv_client.cli.display.formatters import CLIDisplay
 from charli3_odv_client.cli.utils.shared import (
     create_chain_query,
@@ -83,10 +83,8 @@ def feeds(
 
                 progress.update(task, description="Processing responses...")
 
-                # Use the current_time from validity window for aggregate message
                 aggregate_message = build_aggregate_message(
                     list(node_messages.values()),
-                    PosixTime(validity_window.current_time),
                 )
 
                 progress.update(task, description="Feed collection complete")

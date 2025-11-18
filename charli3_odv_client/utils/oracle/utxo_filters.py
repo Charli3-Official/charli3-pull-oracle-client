@@ -6,6 +6,11 @@ from pycardano import Asset, AssetName, MultiAsset, ScriptHash, UTxO, Value
 
 from charli3_odv_client.exceptions import ValidationError
 
+from charli3_odv_client.utils.oracle.state_validation import (
+    filter_valid_agg_states,
+    filter_reward_account,
+)
+
 
 def filter_utxos_by_asset(utxos: Sequence[UTxO], asset: MultiAsset) -> list[UTxO]:
     """Filter UTxOs containing specific assets."""
@@ -52,11 +57,11 @@ def filter_utxos_by_token_name(
         utxo
         for utxo in utxos
         if (
-            utxo.output.amount.multi_asset  # Has multi_asset
-            and policy_id in utxo.output.amount.multi_asset  # Has correct policy
-            and encoded_name in utxo.output.amount.multi_asset[policy_id]  # Has token
+            utxo.output.amount.multi_asset
+            and policy_id in utxo.output.amount.multi_asset
+            and encoded_name in utxo.output.amount.multi_asset[policy_id]
             and utxo.output.amount.multi_asset[policy_id][encoded_name] >= 1
-        )  # Amount is >= 1
+        )
     ]
 
 
@@ -100,7 +105,6 @@ def group_utxos_by_policy(utxos: Sequence[UTxO]) -> dict[ScriptHash, list[UTxO]]
 
     for utxo in utxos:
         if utxo.output.amount.multi_asset:
-            # Get first policy ID
             policy_id = next(iter(utxo.output.amount.multi_asset.keys()))
             if policy_id not in groups:
                 groups[policy_id] = []
@@ -137,3 +141,37 @@ def calculate_total_value(utxos: Sequence[UTxO]) -> Value:
                     total.multi_asset[policy_id][asset_name] = current_amount + quantity
 
     return total
+
+
+def find_account_pair(
+    utxos: Sequence[UTxO], policy_id: ScriptHash, current_time: int
+) -> tuple[UTxO, UTxO]:
+    """Find account and agg state pair (empty or expired).
+
+    Args:
+        utxos: List of UTxOs to search
+        policy_id: Policy ID for filtering tokens
+        current_time: Current time for checking expiry
+
+    Returns:
+        Tuple of (account UTxO, agg state UTxO)
+    """
+    try:
+        reward_accounts = filter_reward_account(
+            filter_utxos_by_token_name(utxos, policy_id, "C3RA")
+        )
+        if not reward_accounts:
+            raise ValueError("No Reward Account UTxOs found")
+
+        # Find empty or expired agg states
+        agg_states = filter_valid_agg_states(
+            filter_utxos_by_token_name(utxos, policy_id, "C3AS"),
+            current_time,
+        )
+        if not agg_states:
+            raise ValueError("No valid agg state UTxO found")
+
+        # Return first pair found
+        return reward_accounts[0], agg_states[0]
+    except Exception as e:
+        raise ValueError(f"Failed to find UTxO pair: {e}") from e

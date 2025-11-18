@@ -3,33 +3,28 @@
 from typing import Dict, List
 
 from charli3_odv_client.models.message import SignedOracleNodeMessage
-from charli3_odv_client.models.datums import AggregateMessage
-from charli3_odv_client.models.base import PosixTime
-from charli3_odv_client.utils.crypto import get_verification_key_hash
+from charli3_odv_client.models.redeemers import AggregateMessage
 from charli3_odv_client.utils.math import median
 
 
 def build_aggregate_message(
-    node_messages: List[SignedOracleNodeMessage], timestamp: PosixTime
+    nodes_messages: list[SignedOracleNodeMessage],
 ) -> AggregateMessage:
     """Build aggregate message from node responses."""
+    if not nodes_messages:
+        raise ValueError("No node messages provided")
 
-    feeds = []
-    for msg in node_messages:
-        vkey_hash = get_verification_key_hash(msg.verification_key)
-        feeds.append((vkey_hash, msg.message.feed))
+    for msg in nodes_messages:
+        msg.validate_signature()
 
-    feeds.sort(key=lambda x: x[1])
+    feeds = {}
+    for msg in nodes_messages:
+        vkh = msg.verification_key.hash()
 
-    node_feeds_sorted = {}
-    for vkh, feed in feeds:
-        node_feeds_sorted[vkh] = feed
+        feeds[vkh] = msg.message.feed
 
-    return AggregateMessage(
-        node_feeds_sorted_by_feed=node_feeds_sorted,
-        node_feeds_count=len(feeds),
-        timestamp=timestamp,
-    )
+    sorted_feeds = dict(sorted(feeds.items(), key=lambda x: x[1]))
+    return AggregateMessage(node_feeds_sorted_by_feed=sorted_feeds)
 
 
 def calculate_median(feeds: List[int]) -> int:
@@ -53,7 +48,3 @@ def validate_node_responses(
     policy_ids = {msg.message.oracle_nft_policy_id for msg in responses.values()}
     if len(policy_ids) > 1:
         raise ValueError("Node messages have different policy IDs")
-
-    timestamps = [msg.message.timestamp for msg in responses.values()]
-    if max(timestamps) - min(timestamps) > 300000:
-        raise ValueError("Node message timestamps span too wide a range")

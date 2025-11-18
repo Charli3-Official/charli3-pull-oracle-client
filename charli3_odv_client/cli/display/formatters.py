@@ -278,14 +278,12 @@ class CLIDisplay:
         CLIDisplay.print_success("Feed collection complete")
         console.print(f"    Received: {len(node_messages)} responses")
         console.print(f"    Aggregate feeds: {aggregate_message.node_feeds_count}")
-        console.print(f"    Timestamp: {aggregate_message.timestamp}")
         console.print()
 
         if verbose and node_messages:
             table = Table(show_header=True, header_style="bold cyan", box=None)
             table.add_column("Node Public Key", style="cyan")
             table.add_column("Feed Value", style="green", justify="right")
-            table.add_column("Timestamp", style="blue")
 
             for pub_key, message in node_messages.items():
                 feed_value = message.message.feed / 1_000_000
