@@ -8,6 +8,7 @@ network:
 
 wallet:
  mnemonic: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+ network: "testnet" # mainnet
 
 policy_id: "b00f27e5c2284f87b29c2b877dd341e3f0c3d06e1e0b02bb9c458f13"
 oracle_address: "addr_test1wpgjxstaqc8am88c89zd72j5rw065ex8l5j7ln4pzngxt8qr4tzdj"
@@ -18,6 +19,14 @@ tokens:
 
 # This is odv request validity window length, should be <= time_uncertainty_aggregation
 odv_validity_length: 120000 # milliseconds
+
+reference_script:
+  # Will lookup the script utxo at this address.
+  address: "addr..."
+  # Looking through all utxos at an address could be inefficient. Provide utxo reference to speed up the reference script query.
+  utxo_reference:
+    transaction_id: "4606793120f127744d2b2f3bcc265a9a91eea8693f6eee2f48287738edededed"
+    output_index: 1
 
 nodes:
  - root_url: "https://oracle-node-1.testnet.charli3.io"

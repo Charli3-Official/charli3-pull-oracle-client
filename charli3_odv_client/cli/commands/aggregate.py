@@ -8,7 +8,7 @@ from typing import Optional
 
 import click
 
-from charli3_odv_client.config import KeyManager, ODVClientConfig
+from charli3_odv_client.config import KeyManager, ODVClientConfig, ReferenceScriptConfig
 from charli3_odv_client.core.client import ODVClient
 from charli3_odv_client.models.requests import OdvFeedRequest, OdvTxSignatureRequest
 from charli3_odv_client.models.base import TxValidityInterval
@@ -83,10 +83,11 @@ def aggregate(
                 init_task = progress.add_task("Loading configuration...", total=None)
 
                 client_config = ODVClientConfig.from_yaml(config)
+                ref_script_config = ReferenceScriptConfig.from_yaml(config)
                 client = ODVClient()
                 chain_query = create_chain_query(client_config)
                 tx_manager, tx_builder = setup_transaction_builder(
-                    client_config, chain_query
+                    client_config, ref_script_config, chain_query
                 )
                 validity_window = tx_manager.calculate_validity_window(
                     client_config.odv_validity_length

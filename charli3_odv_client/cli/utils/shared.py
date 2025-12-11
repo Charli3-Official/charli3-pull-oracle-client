@@ -7,7 +7,7 @@ from pycardano import Address, Network, BlockFrostChainContext
 from pycardano.backend.kupo import KupoChainContextExtension
 from pycardano.backend import OgmiosV6ChainContext
 
-from charli3_odv_client.config import ODVClientConfig
+from charli3_odv_client.config import ODVClientConfig, ReferenceScriptConfig
 from charli3_odv_client.blockchain.transactions import TransactionManager
 from charli3_odv_client.blockchain.chain_query import ChainQuery, ChainQueryConfig
 from charli3_odv_client.core.transaction_builder import ODVTransactionBuilder
@@ -49,7 +49,11 @@ def create_chain_query(config: ODVClientConfig) -> ChainQuery:
         raise ValidationError("No valid network configuration provided")
 
 
-def setup_transaction_builder(config: ODVClientConfig, chain_query: ChainQuery):
+def setup_transaction_builder(
+    config: ODVClientConfig,
+    ref_script_config: ReferenceScriptConfig,
+    chain_query: ChainQuery,
+):
     """Setup ODV transaction builder with configuration."""
 
     # Configure transaction builder
@@ -71,6 +75,7 @@ def setup_transaction_builder(config: ODVClientConfig, chain_query: ChainQuery):
         tx_manager=tx_manager,
         script_address=Address.from_primitive(config.oracle_address),
         policy_id=ScriptHash.from_primitive(bytes.fromhex(config.policy_id)),
+        ref_script_config=ref_script_config,
         reward_token_hash=reward_token_hash,
         reward_token_name=reward_token_name,
     )

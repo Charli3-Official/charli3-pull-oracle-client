@@ -24,6 +24,7 @@ from charli3_odv_client.blockchain.transactions import (
     TransactionManager,
     ValidityWindow,
 )
+from charli3_odv_client.config.reference_script import ReferenceScriptConfig
 from charli3_odv_client.models.base import PosixTime
 from charli3_odv_client.models.datums import (
     AggState,
@@ -75,6 +76,7 @@ class ODVTransactionBuilder:
         tx_manager: TransactionManager,
         script_address: Address,
         policy_id: ScriptHash,
+        ref_script_config: ReferenceScriptConfig,
         reward_token_hash: ScriptHash | None = None,
         reward_token_name: AssetName | None = None,
     ) -> None:
@@ -84,12 +86,14 @@ class ODVTransactionBuilder:
             tx_manager: Transaction manager for blockchain interactions
             script_address: Oracle script address
             policy_id: Policy ID for oracle NFTs
+            ref_script_config: Reference script configuration
             reward_token_hash: Optional reward token policy hash
             reward_token_name: Optional reward token name
         """
         self.tx_manager = tx_manager
         self.script_address = script_address
         self.policy_id = policy_id
+        self.ref_script_config = ref_script_config
         self.reward_token_hash = reward_token_hash
         self.reward_token_name = reward_token_name
         self.network_config = self.tx_manager.chain_query.config.network_config
@@ -125,7 +129,11 @@ class ODVTransactionBuilder:
                 state_validation.get_oracle_settings_by_policy_id(utxos, self.policy_id)
             )
 
-            script_utxo = chain_operations.get_reference_script_utxo(utxos)
+            script_utxo = await chain_operations.get_reference_script_utxo(
+                self.tx_manager.chain_query,
+                self.ref_script_config,
+                self.script_address,
+            )
             reference_inputs = {settings_utxo}
 
             # Build aggregate message from node messages

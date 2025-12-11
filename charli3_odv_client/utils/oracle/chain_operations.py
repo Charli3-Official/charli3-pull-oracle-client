@@ -14,6 +14,7 @@ from pycardano import (
 
 from charli3_odv_client.blockchain.chain_query import ChainQuery
 from charli3_odv_client.blockchain.transactions import TransactionManager
+from charli3_odv_client.config.reference_script import ReferenceScriptConfig
 from charli3_odv_client.models.datums import (
     AggState,
     SomeAsset,
@@ -86,13 +87,34 @@ async def get_fee_rate_reference_utxo(
         raise OracleTransactionError(f"Failed to get fee rate UTxOs: {e}") from e
 
 
-def get_reference_script_utxo(utxos: list[UTxO]) -> UTxO:
-    """Find reference script UTxO."""
-    for utxo in utxos:
-        if utxo.output.script:
-            return utxo
+async def get_reference_script_utxo(
+    chain_query: ChainQuery,
+    ref_script_config: ReferenceScriptConfig,
+    script_address: Address,
+) -> UTxO:
+    """Get reference script UTxO based on configuration."""
+    if ref_script_config.utxo_reference:
+        # Fetch specific UTxO
+        utxo = await chain_query.get_utxo(
+            ref_script_config.utxo_reference.transaction_id,
+            ref_script_config.utxo_reference.output_index,
+        )
+        if not utxo:
+            raise ValidationError(
+                f"Reference script UTxO not found: {ref_script_config.utxo_reference}"
+            )
+        return utxo
 
-    raise ValidationError("No reference script UTxO found")
+    if ref_script_config.address:
+        # Find UTxO with script at address
+        address = Address.from_primitive(ref_script_config.address)
+        utxos = await chain_query.get_utxos(address)
+        for utxo in utxos:
+            if utxo.output.script:
+                return utxo
+        raise ValidationError(f"No reference script found at address: {address}")
+
+    raise ValidationError("No reference script configuration provided")
 
 
 def try_parse_datum(datum: RawPlutusData, datum_class: Any) -> Any:

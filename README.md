@@ -95,7 +95,7 @@ tx_manager, tx_builder = setup_transaction_builder(config, chain_query)
 
 # Collect feed data
 node_messages = await client.collect_feed_updates(
-    nodes=config.nodes, 
+    nodes=config.nodes,
     feed_request=feed_request
 )
 

@@ -7,7 +7,7 @@ from typing import Optional
 
 import click
 
-from charli3_odv_client.config import ODVClientConfig
+from charli3_odv_client.config import ODVClientConfig, ReferenceScriptConfig
 from charli3_odv_client.core.client import ODVClient
 from charli3_odv_client.models.requests import OdvFeedRequest
 from charli3_odv_client.models.base import TxValidityInterval
@@ -51,6 +51,7 @@ def feeds(
     async def _collect_feeds() -> None:
         try:
             client_config = ODVClientConfig.from_yaml(config)
+            ref_script_config = ReferenceScriptConfig.from_yaml(config)
             target_policy_id = policy_id or client_config.policy_id
 
             CLIDisplay.print_info("Collecting Oracle Feed Data")
@@ -60,7 +61,9 @@ def feeds(
 
             # Create chain query and tx manager for proper time calculation
             chain_query = create_chain_query(client_config)
-            tx_manager, _ = setup_transaction_builder(client_config, chain_query)
+            tx_manager, _ = setup_transaction_builder(
+                client_config, ref_script_config, chain_query
+            )
 
             with CLIDisplay.create_progress() as progress:
                 task = progress.add_task("Collecting feed updates...", total=None)

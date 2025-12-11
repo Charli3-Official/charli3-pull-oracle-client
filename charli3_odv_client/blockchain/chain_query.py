@@ -20,6 +20,7 @@ from pycardano import (
     Transaction,
     TransactionBuilder,
     TransactionId,
+    TransactionInput,
     TransactionOutput,
     UTxO,
     Network,
@@ -205,6 +206,34 @@ class ChainQuery:
 
         except Exception as e:
             raise ScriptQueryError(f"Failed to get script: {e}") from e
+
+    async def get_utxo(self, tx_hash: str, index: int) -> UTxO | None:
+        """Get specific UTxO by transaction hash and index.
+
+        Args:
+            tx_hash: Transaction hash
+            index: Output index
+
+        Returns:
+            UTxO if found, None otherwise
+        """
+        if not self.context:
+            raise ChainContextError("No chain context available")
+
+        try:
+            if isinstance(self.context, KupoChainContextExtension):
+                return self.context._utxo_by_ref_kupo(
+                    TransactionInput(TransactionId(bytes.fromhex(tx_hash)), index)
+                )
+            return self.context.utxo(tx_hash, index)
+
+        except ApiError as e:
+            if e.status_code == 404:
+                return None
+            raise UTxOQueryError(f"Failed to query UTxO: {e}") from e
+        except Exception as e:
+            logger.warning(f"Failed to query UTxO {tx_hash}#{index}: {e}")
+            return None
 
     async def get_utxos(self, address: str | Address) -> list[UTxO]:
         """Get UTxOs at an address.
