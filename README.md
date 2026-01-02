@@ -12,9 +12,9 @@ Python SDK and CLI for interacting with **Charli3 ODV** multisig oracle networks
 ### Install with Poetry
 
 ```bash
-git clone https://github.com/Charli3-Official/odv-multisig-charli3-client-sdk.git
+git clone https://github.com/Charli3-Official/charli3-pull-oracle-client.git
 
-cd odv-multisig-charli3-client-sdk
+cd charli3-pull-oracle-client
 
 poetry install
 ```
