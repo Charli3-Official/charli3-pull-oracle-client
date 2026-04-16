@@ -102,18 +102,15 @@ class ChainQuery:
         self.config = config or ChainQueryConfig()
 
         # Initialize network config if not provided
-        # Initialize network config if not provided
         if not self.config.network_config:
             try:
                 if self.blockfrost:
-                    # Blockfrost context has network info
                     network_type = (
                         NetworkType.MAINNET
                         if self.blockfrost.network == Network.MAINNET
                         else NetworkType.PREPROD
                     )
                 elif self.ogmios:
-                    # Ogmios context has network info
                     network_type = (
                         NetworkType.MAINNET
                         if self.ogmios.network == Network.MAINNET
@@ -207,34 +204,6 @@ class ChainQuery:
         except Exception as e:
             raise ScriptQueryError(f"Failed to get script: {e}") from e
 
-    async def get_utxo(self, tx_hash: str, index: int) -> UTxO | None:
-        """Get specific UTxO by transaction hash and index.
-
-        Args:
-            tx_hash: Transaction hash
-            index: Output index
-
-        Returns:
-            UTxO if found, None otherwise
-        """
-        if not self.context:
-            raise ChainContextError("No chain context available")
-
-        try:
-            if isinstance(self.context, KupoChainContextExtension):
-                return self.context._utxo_by_ref_kupo(
-                    TransactionInput(TransactionId(bytes.fromhex(tx_hash)), index)
-                )
-            return self.context.utxo(tx_hash, index)
-
-        except ApiError as e:
-            if e.status_code == 404:
-                return None
-            raise UTxOQueryError(f"Failed to query UTxO: {e}") from e
-        except Exception as e:
-            logger.warning(f"Failed to query UTxO {tx_hash}#{index}: {e}")
-            return None
-
     async def get_utxos(self, address: str | Address) -> list[UTxO]:
         """Get UTxOs at an address.
 
@@ -283,6 +252,32 @@ class ChainQuery:
 
         try:
             return self.context._utxos_with_asset_kupo(asset_policy_id, asset_name)
+
+        except ApiError as e:
+            raise UTxOQueryError(f"Failed to query UTxOs: {e}") from e
+        except Exception as e:
+            raise UTxOQueryError(f"Unexpected error querying UTxOs: {e}") from e
+
+    def get_utxo_by_ref_kupo(self, utxo_reference: TransactionInput) -> UTxO | None:
+        """Get a UTxO associated with a reference - transaction id and output index number.
+
+        Args:
+            utxo_reference (TransactionInput): reference - transaction id and output index number.
+
+        Returns:
+            Optional[UTxO]: A UTxO.
+
+        Raises:
+            ChainContextError: Kupo context was not set up
+            UTxOQueryError: If UTxO query fails
+        """
+        if not self.context:
+            raise ChainContextError("No chain context available")
+        if not isinstance(self.context, KupoChainContextExtension):
+            raise ChainContextError("Kupo context was not set up")
+
+        try:
+            return self.context._utxo_by_ref_kupo(utxo_reference)
 
         except ApiError as e:
             raise UTxOQueryError(f"Failed to query UTxOs: {e}") from e
@@ -602,6 +597,10 @@ class ChainQuery:
                 script_json = await asyncio.to_thread(
                     lambda: requests.get(kupo_script_url, timeout=(5, 15)).json()
                 )
+                if not isinstance(script_json, dict):
+                    raise ScriptQueryError(
+                        f"Script not found or invalid response for hash: {script_hash}"
+                    )
                 script = NativeScript.from_cbor(script_json["script"])
             if not script:
                 raise ScriptQueryError(f"Script not found for hash: {script_hash}")
